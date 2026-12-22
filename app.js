@@ -25,7 +25,7 @@ for (const v of COURSE.vids) v.cards.forEach(([f, b], i) => BASE[v.id + 'x' + i]
 
 /* ---------- storage ----------
    Documents: d_<id> = {name, limit, at}; c_<id> = {deck, cards:{id:card}} (up to 100 cards each); log = {days:{day:count}};
-   exams is described under practice exams;
+   exams is described under exams;
    watched = {v:{video:time}}; labs = {done:{lab:time}}. Course decks (v001 to v126) come from course.js; only progress and edits are stored, in c_v001 and so on.
    Private per-person database when hosted on claude.ai, otherwise localStorage. A deleted card is stored as null. */
 const KEY = 'simple-flashcards-v1';
@@ -266,18 +266,18 @@ const deckState = d => { const n = dueCount(d); if (n) return `<span class="red"
 
 function home() {
   const w = watched(), v = nextVideo(), left = EXAM_END - Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), rest = COURSE.vids.filter(x => !w[x.id]).reduce((a, x) => a + x.sec, 0), due = queue(allDeck()).total, seen = COURSE.vids.length - COURSE.vids.filter(x => !w[x.id]).length;
-  const labs = v ? labsFor(v) : [], done = labsDone();
-  app.innerHTML = `${running() ? '<p class="xresume">You have a practice exam in progress. <a href="#exams">Go back to it</a></p>' : ''}<section class="next-up">${v ? `<p class="soft">Next video · ${esc(v.day)} · ${time(v.sec)}</p><h1>${esc(v.title)}</h1><p class="lead">${esc(v.desc)}</p><div class="row">${out(yt(v), 'Watch on YouTube', 'btn main')}<button class="line" data-a="study" data-id="${v.id}">Study its ${v.cards.length} cards</button>${labs.length ? `<a class="btn line" href="#lab-${labs[0].id}">Do the lab</a>` : ''}<button class="quiet" data-a="watch" data-id="${v.id}">Mark as watched</button></div>` : '<h1>You’ve watched every video</h1><p class="lead">Keep up with your reviews, finish the labs and take practice exams.</p><div class="row"><a class="btn main" href="#exams">Take a practice exam</a></div>'}</section>
+  const labs = v ? labsFor(v) : [], done = labsDone(), u = nextUnit();
+  app.innerHTML = `${running() ? '<p class="xresume">You have an exam in progress. <a href="#exams">Go back to it</a></p>' : ''}<section class="next-up">${u ? `<p class="soft">${u.topic ? 'You finished this topic' : `You finished ${u.vids.length > 1 ? `these ${u.vids.length} videos` : 'this video'}`} · Next: ${u.topic ? 'topic review' : 'checkpoint'}</p><h1>${esc(u.name)}</h1><p class="lead">${plural(u.n, 'question')}: ${esc(covers(u))}.</p><div class="row"><button class="main" data-a="xunit" data-id="${u.id}">Take the exam</button>${v ? out(yt(v), `Watch ${esc(v.day)} first`, 'btn line') : ''}<button class="quiet" data-a="xskip" data-id="${u.id}">Skip it</button></div>` : v ? `<p class="soft">Next video · ${esc(v.day)} · ${time(v.sec)}</p><h1>${esc(v.title)}</h1><p class="lead">${esc(v.desc)}</p><div class="row">${out(yt(v), 'Watch on YouTube', 'btn main')}<button class="line" data-a="study" data-id="${v.id}">Study its ${v.cards.length} cards</button>${labs.length ? `<a class="btn line" href="#lab-${labs[0].id}">Do the lab</a>` : ''}<button class="quiet" data-a="watch" data-id="${v.id}">Mark as watched</button></div>` : '<h1>You’ve watched every video</h1><p class="lead">Keep up with your reviews, finish the labs and take practice exams.</p><div class="row"><a class="btn main" href="#exams">Take a practice exam</a></div>'}</section>
   <section class="figures"><div><b>${due}</b><span>${due === 1 ? 'card' : 'cards'} due today</span>${due ? '<button class="line" data-a="study" data-id="all">Review now</button>' : ''}</div><div><b>${seen}<small> of ${COURSE.vids.length}</small></b><span>videos watched</span></div><div><b>${LABS.list.filter(l => done[l.id]).length}<small> of ${LABS.list.length}</small></b><span>labs complete</span></div></section>
   <section><h2>Course map</h2><p class="soft small">Each square is a video. Filled squares are watched.</p><div class="map">${COURSE.sections.map((s, i) => `<div><a href="#videos-${i + 1}">${esc(s.name)}</a><p>${s.vids.map(x => `<a class="${w[x.id] ? 'on' : ''}${x === v ? ' now' : ''}" href="#videos-${i + 1}" title="${esc(x.day + ': ' + x.title)}" aria-label="${esc(x.day + ': ' + x.title)}${w[x.id] ? ', watched' : ''}"></a>`).join('')}</p></div>`).join('')}</div></section>
   <section class="note"><h2>${left >= 0 ? `${plural(left, 'day')} left to take the current exam` : 'The CCNA exam has changed'}</h2><p>${left >= 0 ? `This course covers CCNA v1.1. Cisco’s last test date for it is February 2, 2027, and v2.0 starts the next day.${left > 0 && rest ? ` Finishing the remaining ${time(rest)} of video by then means about ${time(rest / left)} a day, plus time for cards and labs.` : ''}` : 'CCNA v1.1 ended on February 2, 2027. This course was made for v1.1, so compare it with Cisco’s v2.0 topics.'} <a href="#resources">See what changes</a></p></section>`;
 }
 let vfind = '', hideSeen = false;
 function videos() {
-  app.innerHTML = `<h1>Course videos</h1><p class="lead">All ${COURSE.vids.length} videos of Jeremy’s IT Lab’s free CCNA course, in order: ${Math.round(COURSE.vids.reduce((a, v) => a + v.sec, 0) / 3600)} hours in total. Watch one, study its cards, then do the lab.</p>
+  app.innerHTML = `<h1>Course videos</h1><p class="lead">All ${COURSE.vids.length} videos of Jeremy’s IT Lab’s free CCNA course, in order: ${Math.round(COURSE.vids.reduce((a, v) => a + v.sec, 0) / 3600)} hours in total. Watch one, study its cards, then do the lab. Take a checkpoint exam after every 5 videos and a review at the end of each topic.</p>
   <div class="row tools"><input id="vfind" type="search" placeholder="Search videos, such as VLAN" aria-label="Search videos"><label class="check"><input type="checkbox" id="hide">Hide watched</label></div>
   <nav class="jump" aria-label="Sections">${COURSE.sections.map((s, i) => `<a href="#videos-${i + 1}">${esc(s.name)}</a>`).join('')}</nav>
-  ${COURSE.sections.map((s, i) => `<section class="vsec" id="sec${i + 1}"><h2>${esc(s.name)} <small class="soft"></small></h2>${s.vids.map(v => `<article id="${v.id}"><input type="checkbox" data-w="${v.id}" aria-label="Watched: ${esc(v.day + ', ' + v.title)}"><div><p class="soft small">${esc(v.day)} · ${time(v.sec)}</p><h3>${out(yt(v), esc(v.title))}</h3><p>${esc(v.desc)}</p><div class="row links"><button class="line" data-a="study" data-id="${v.id}">Study ${v.cards.length} cards</button>${labsFor(v).map(l => `<a href="#lab-${l.id}">Lab: ${esc(l.title)}</a>`).join('')}</div></div></article>`).join('')}</section>`).join('')}<p class="soft" id="none" hidden>No videos match.</p>`;
+  ${COURSE.sections.map((s, i) => `<section class="vsec" id="sec${i + 1}"><h2>${esc(s.name)} <small class="soft"></small></h2>${s.vids.map(v => `<article id="${v.id}"><input type="checkbox" data-w="${v.id}" aria-label="Watched: ${esc(v.day + ', ' + v.title)}"><div><p class="soft small">${esc(v.day)} · ${time(v.sec)}</p><h3>${out(yt(v), esc(v.title))}</h3><p>${esc(v.desc)}</p><div class="row links"><button class="line" data-a="study" data-id="${v.id}">Study ${v.cards.length} cards</button>${labsFor(v).map(l => `<a href="#lab-${l.id}">Lab: ${esc(l.title)}</a>`).join('')}</div></div></article>${s.checks.filter(c => c.vids.at(-1) === v).map(unitRow).join('')}`).join('')}${unitRow(s.review)}</section>`).join('')}<p class="soft" id="none" hidden>No videos match.</p>`;
   $('vfind').value = vfind; $('hide').checked = hideSeen; syncVideos();
 }
 function syncVideos() {
@@ -287,6 +287,7 @@ function syncVideos() {
     for (const v of s.vids) { const el = $(v.id), show = (!t || (v.day + ' ' + v.title + ' ' + v.desc).toLowerCase().includes(t)) && !(hideSeen && w[v.id]); el.hidden = !show; el.classList.toggle('seen', !!w[v.id]); el.querySelector('[data-w]').checked = !!w[v.id]; some ||= show; }
     $('sec' + (i + 1)).hidden = !some; $('sec' + (i + 1)).querySelector('h2 small').textContent = `${s.vids.filter(v => w[v.id]).length} of ${s.vids.length} watched`; any ||= some;
   });
+  app.querySelectorAll('.xunit').forEach(el => { el.hidden = !!t || hideSeen; const s = el.querySelector('[data-u]'); s.textContent = unitState(UNITS[s.dataset.u]); });
   $('none').hidden = any;
 }
 const openSecs = new Set(); let cardsSeen = false;
@@ -323,7 +324,7 @@ const RES = [
     ['https://learningnetwork.cisco.com/s/ccna-exam-topics', 'Official exam topics', 'Free', 'Cisco’s list of what the exam can ask. Use it as your checklist.'],
     ['https://courses.jeremysitlab.com/', 'JITL Academy', 'Free and paid', 'Jeremy’s own site: the course without ads, plus quizzes.']]],
   ['Practice exams', [
-    ['#exams', 'Practice exam', 'On this site', 'Timed, original questions with every answer explained.'],
+    ['#exams', 'Practice exams', 'On this site', 'Timed, original questions with every answer explained, plus checkpoints and topic reviews.'],
     ['https://www.boson.com/practice-exam/200-301-cisco-ccna-practice-exam', 'Boson ExSim-Max', 'Paid', 'Widely recommended practice exams with detailed explanations. Save them for the last few weeks.']]],
   ['Subnetting practice', [
     ['https://subnettingpractice.com/', 'subnettingpractice.com', 'Free', 'Unlimited random questions. Aim for under a minute each.'],
@@ -407,7 +408,7 @@ const buttons = (ok, extra = '') => `<div class="row">${extra}<span class="push"
 /* ---------- actions ---------- */
 const act = {
   home: () => go('#cards'),
-  watch: id => { put('watched', { v: { [id]: watched()[id] ? null : Date.now() } }); if (route().view === 'videos') syncVideos(); else { render(); toast('Marked as watched.', 'Undo', () => act.watch(id)); } }, toast: () => { $('toast').hidden = true; toastAct?.(); }, close: () => dlg.close(),
+  watch: id => { put('watched', { v: { [id]: watched()[id] ? null : Date.now() } }); const u = watched()[id] && nextUnit(); if (route().view === 'videos') { syncVideos(); if (u?.vids.some(v => v.id === id)) toast(u.topic ? 'That finishes the topic.' : `That finishes ${plural(u.vids.length, 'video')}.`, u.topic ? 'Take the topic review' : 'Take the checkpoint', () => act.xunit(u.id), true); } else { render(); toast('Marked as watched.', 'Undo', () => act.watch(id)); } }, toast: () => { $('toast').hidden = true; toastAct?.(); }, close: () => dlg.close(),
   open: id => { find = ''; max = 200; go(id === 'all' ? '#cards' : '#deck-' + id); },
   study: id => { session = { deck: id, done: 0, undo: [], skip: [] }; current = null; shown = false; go('#study-' + id); },
   more: () => { max += 200; list(route().deck); },
@@ -491,105 +492,160 @@ function gameView(g) {
   stopGame = GAMES.mount(g, $('game'), bests()[g.id], (score, record) => { if (record) put('games', { best: { [g.id]: score } }); });
 }
 
-/* ---------- practice exams ----------
+/* ---------- exams ----------
+   Three kinds: the practice exam (question bank), checkpoints (flashcard questions from up to 5 videos) and topic reviews (both).
    The exam in progress (or the last result) lives in localStorage so a reload doesn't lose it.
-   Finished exams: exams = {r:{time:{n, c, sec, min, seen, miss, re}}}; seen and miss are question numbers joined by spaces. */
+   Finished exams: exams = {r:{time:{n, c, u, sec, min, seen, miss, re, k}}, skip:{unit:1}}; c is right, u is unanswered, k is the
+   checkpoint or topic, and seen and miss are question ids joined by spaces. Ids below 1000 are bank questions; video * 1000 + card are flashcard questions. */
 const DOMAINS = [['Network fundamentals', 20], ['Network access', 20], ['IP connectivity', 25], ['IP services', 10], ['Security fundamentals', 15], ['Automation and programmability', 10]];
-const BANK = [];
+const BANK = [], CARDQ = {};
 for (const l of EXAM_TEXT.split('\n')) {
   const p = l.slice(1).split('|');
   if (l[0] === '?') { const [text, exhibit] = p.slice(2).join('|').split('~'); BANK.push({ id: BANK.length + 1, dom: +p[0] - 1, vid: COURSE.vids[p[1] - 1], text, exhibit: (exhibit || '').replace(/\\n/g, '\n'), opts: [] }); }
   else if (l) BANK.at(-1).opts.push({ t: p[0], why: p[1], ok: l[0] === '+' });
 }
+for (const l of QUIZ_TEXT.split('\n')) {
+  const [key, good, a, b, c, text] = l.split('|'), [n, i] = key.split('.').map(Number), vid = COURSE.vids[n - 1], card = vid?.cards[i - 1]; if (!card) continue;
+  CARDQ[n * 1000 + i] = { id: n * 1000 + i, vid, text: text || card[0], exhibit: '', opts: [{ t: good || card[1], why: good && good !== card[1].replace(/\.$/, '') ? card[1] : '', ok: true }, ...[a, b, c].map(t => ({ t, why: '', ok: false }))] };
+}
+const quest = id => id < 1000 ? BANK[id - 1] : CARDQ[id];
+// Checkpoints cover 5 videos each, or what is left of a topic. The final topic is one video, so it only gets a review, which covers the whole course.
+const UNITS = {};
+COURSE.sections.forEach((s, i) => {
+  const last = i === COURSE.sections.length - 1; s.checks = [];
+  for (let k = 0; !last && k < s.vids.length; k += 5) { const vids = s.vids.slice(k, k + 5), u = { id: `c${i + 1}-${k / 5 + 1}`, sec: s, vids, title: `Checkpoint ${k / 5 + 1}`, name: `${s.name}: checkpoint ${k / 5 + 1}`, n: 0 }; s.checks.push(UNITS[u.id] = u); }
+  s.review = UNITS['t' + (i + 1)] = { id: 't' + (i + 1), topic: true, last, sec: s, vids: s.vids, title: last ? 'Final review exam' : 'Topic review exam', name: last ? 'Final review exam' : `${s.name}: topic review`, n: last ? 40 : 30 };
+});
+const cardQs = vids => Object.values(CARDQ).filter(q => vids.includes(q.vid)).map(q => q.id);
+for (const u of Object.values(UNITS)) if (!u.topic) u.n = cardQs(u.vids).length;
+const covers = u => u.last ? 'questions from every topic in the course' : u.topic ? `flashcard questions and practice exam questions on ${u.sec.name}` : u.vids.length > 1 ? `flashcard questions from ${u.vids[0].day} to ${u.vids.at(-1).day}` : `flashcard questions from ${u.vids[0].day}`;
+
 const EKEY = 'ccna-practice-exam', PACE = 1.2; // minutes per question: 120 minutes for 100
-let ex = null; try { ex = JSON.parse(localStorage.getItem(EKEY)); if (!ex?.q?.every(q => BANK[q.id - 1])) ex = null; } catch {}
+let ex = null; try { ex = JSON.parse(localStorage.getItem(EKEY)); if (!ex?.q?.every(q => quest(q.id))) ex = null; } catch {}
 const keep = () => { try { ex ? localStorage.setItem(EKEY, JSON.stringify(ex)) : localStorage.removeItem(EKEY); } catch {} };
 const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const past = () => Object.entries(DOCS.exams?.r || {}).filter(([, r]) => r).sort((a, b) => b[0] - a[0]);
-const ids = s => String(s || '').split(' ').filter(Boolean).map(Number).filter(i => BANK[i - 1]);
-const right = q => { const o = BANK[q.id - 1].opts; return o.every((x, i) => x.ok === q.a.includes(i)); };
+const ids = s => String(s || '').split(' ').filter(Boolean).map(Number).filter(quest);
+const need = q => quest(q.id).opts.filter(o => o.ok).length;
+const right = q => quest(q.id).opts.every((x, i) => x.ok === q.a.includes(i));
+// The only place a score is worked out: one point for each question answered correctly, nothing for a wrong or empty one.
+const tally = qs => { const c = qs.filter(right).length, u = qs.filter(q => !q.a.length).length; return { n: qs.length, c, u, w: qs.length - c - u, pct: qs.length ? Math.round(c / qs.length * 100) : 0 }; };
 const running = () => ex && !ex.done;
+const seenCount = () => { const seen = {}; for (const [, r] of past()) for (const i of ids(r.seen)) seen[i] = (seen[i] || 0) + 1; return seen; };
 
 // Questions follow the official topic weights. Ones you've seen least come first.
 function pickExam(n) {
-  const seen = {}; for (const [, r] of past()) for (const i of ids(r.seen)) seen[i] = (seen[i] || 0) + 1;
-  const want = DOMAINS.map(([, w], i) => ({ i, n: Math.floor(n * w / 100), rest: n * w / 100 % 1 }));
+  const seen = seenCount(), want = DOMAINS.map(([, w], i) => ({ i, n: Math.floor(n * w / 100), rest: n * w / 100 % 1 }));
   let left = n - want.reduce((a, w) => a + w.n, 0); for (const w of [...want].sort((a, b) => b.rest - a.rest)) if (left-- > 0) w.n++;
   return want.flatMap(w => mix(BANK.filter(q => q.dom === w.i)).sort((a, b) => (seen[a.id] || 0) - (seen[b.id] || 0)).slice(0, w.n).map(q => q.id));
 }
-function startExam(list, min, oneWay, re) {
-  ex = { q: mix(list.slice()).map(id => ({ id, a: [], o: mix(BANK[id - 1].opts.map((_, i) => i)) })), at: 0, start: Date.now(), min, end: min ? Date.now() + min * 6e4 : 0, oneWay: !!oneWay, re: !!re };
+// A checkpoint asks every flashcard question from its videos. A topic review takes up to half from the bank, and spreads the rest over the topic's videos.
+function pickUnit(u) {
+  const cards = cardQs(u.vids); if (!u.topic) return cards;
+  if (u.last) return [...cards, ...pickExam(u.n - cards.length)];
+  const seen = seenCount(), bank = mix(BANK.filter(q => u.vids.includes(q.vid)).map(q => q.id)).sort((a, b) => (seen[a] || 0) - (seen[b] || 0)).slice(0, u.n / 2);
+  const turn = {}, rank = {}; for (const id of mix(cards.slice()).sort((a, b) => (seen[a] || 0) - (seen[b] || 0))) { const v = Math.floor(id / 1000); rank[id] = turn[v] = (turn[v] || 0) + 1; }
+  return [...bank, ...mix(cards.slice()).sort((a, b) => rank[a] - rank[b]).slice(0, u.n - bank.length)];
+}
+function startExam(list, min, { oneWay, re, live, k } = {}) {
+  ex = { q: mix(list.slice()).map(id => ({ id, a: [], o: mix(quest(id).opts.map((_, i) => i)) })), at: 0, start: Date.now(), min, end: min ? Date.now() + min * 6e4 : 0, oneWay: !!oneWay, re: !!re, live: !!live, k: k || '' };
   keep(); scrollTo(0, 0); go('#exams');
 }
 function finishExam() {
   if (!running()) return;
-  const now = ex.end ? Math.min(Date.now(), ex.end) : Date.now(), miss = ex.q.filter(q => !right(q));
+  const now = ex.end ? Math.min(Date.now(), ex.end) : Date.now(), t = tally(ex.q);
   ex.done = now; ex.late = !!ex.end && now >= ex.end; ex.sec = Math.round((now - ex.start) / 1000); keep();
-  put('exams', { r: { [now]: { n: ex.q.length, c: ex.q.length - miss.length, sec: ex.sec, min: ex.min, re: ex.re ? 1 : 0, seen: ex.q.map(q => q.id).join(' '), miss: miss.map(q => q.id).join(' ') } } });
+  put('exams', { r: { [now]: { n: t.n, c: t.c, u: t.u, sec: ex.sec, min: ex.min, re: ex.re ? 1 : 0, k: ex.k || '', seen: ex.q.map(q => q.id).join(' '), miss: ex.q.filter(q => !right(q)).map(q => q.id).join(' ') } } });
   if (dlg.open) dlg.close();
-  if (route().view === 'exams') { scrollTo(0, 0); examPage(); } else toast('Time’s up. Your practice exam has been scored.', 'See results', () => go('#exams'), true);
+  if (route().view === 'exams') { scrollTo(0, 0); examPage(); } else toast('Time’s up. Your exam has been scored.', 'See results', () => go('#exams'), true);
 }
 const left = () => { const s = Math.max(0, Math.ceil((ex.end - Date.now()) / 1000)), p = n => String(n).padStart(2, '0'); return `${s >= 3600 ? Math.floor(s / 3600) + ':' : ''}${p(Math.floor(s % 3600 / 60))}:${p(s % 60)}`; };
 const spent = s => s < 60 ? `${s} sec` : time(s);
 const minutes = v => Math.min(600, Math.max(1, Math.round(+v) || 0));
 
+const taken = u => past().some(([, r]) => r.k === u.id);
+const bestOf = u => Math.max(-1, ...past().filter(([, r]) => r.k === u.id && !r.re).map(([, r]) => Math.round(r.c / r.n * 100)));
+const watchedAll = u => u.vids.every(v => watched()[v.id]);
+// The checkpoint or topic review to take before the next video, if there is one.
+function nextUnit() {
+  const skip = DOCS.exams?.skip || {};
+  for (const s of COURSE.sections) for (const u of [...s.checks, s.review]) { if (!watchedAll(u)) return null; if (!skip[u.id] && !taken(u)) return u; }
+  return null;
+}
+const unitState = u => { const b = bestOf(u); return b >= 0 ? `Best: ${b}%` : watchedAll(u) ? 'Ready to take' : `${plural(u.n, 'question')}`; };
+const unitRow = u => `<div class="xunit${u.topic ? ' topic' : ''}"><div><h3>${u.title}</h3><p class="soft">${plural(u.n, 'question')}: ${covers(u)}.</p></div><span data-u="${u.id}">${unitState(u)}</span><button class="line" data-a="xunit" data-id="${u.id}">Take exam</button></div>`;
+
 function examPage() { running() ? examRun() : ex ? examResult() : examSetup(); }
 function examSetup() {
-  const rows = past();
+  const rows = past(), up = nextUnit(), v = nextVideo(), at = COURSE.sections.findIndex(s => up ? s === up.sec : s.vids.includes(v));
   app.innerHTML = `<h1>Practice exam</h1><p class="lead">Original questions in the style of the CCNA, spread across topics by the official exam weights. Every answer is explained at the end.</p>
   <form id="xform"><fieldset><legend>Number of questions</legend><div class="choices">${[[20, 'Quick check'], [50, 'Half exam'], [100, 'Full exam'], [120, 'Long exam']].map(([n, t]) => `<label class="opt"><input type="radio" name="xn" value="${n}"${n === 100 ? ' checked' : ''}><span><b>${n}</b> ${t}</span></label>`).join('')}</div></fieldset>
   <div class="row"><label for="xm">Time limit in minutes</label><input id="xm" type="number" min="1" max="600" value="120" inputmode="numeric"><label class="check"><input type="checkbox" id="xnone">No time limit</label></div>
-  <label class="check"><input type="checkbox" id="xone">Don’t let me go back to earlier questions, like the real exam</label>
+  <div><label class="check"><input type="checkbox" id="xlive" checked>Show my score as I go. Each answer locks when I press Next</label>
+  <label class="check"><input type="checkbox" id="xone">Don’t let me go back to earlier questions, like the real exam</label></div>
   <button class="main">Start exam</button></form>
   <p class="soft small">The real exam lasts 120 minutes. Cisco doesn’t publish an exact number of questions; about 100 is commonly reported. The real exam also has hands-on lab questions, so practice those in <a href="#labs">Labs</a>.</p>
-  ${rows.length ? `<section><h2>Past exams</h2><ul>${rows.slice(0, 20).map(([t, r]) => { const m = ids(r.miss).length; return `<li class="xpast"><b>${Math.round(r.c / r.n * 100)}%</b><span>${r.c} of ${r.n} correct${r.re ? ', retake' : ''}<br><small class="soft">${new Date(+t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · ${spent(r.sec)}</small></span>${m ? `<button class="line" data-a="xretake" data-id="${t}">Retake ${m} missed</button>` : ''}</li>`; }).join('')}</ul></section>` : ''}
-  <section class="note"><h2>Where the questions come from</h2><p>They were written for this site, not copied from real exams. Cisco keeps its exam questions confidential, and using leaked ones can cost you the certification. There are ${BANK.length} questions, enough for three full exams before any repeat. For a second opinion before you book, use a <a href="#resources">commercial practice exam</a>.</p></section>`;
+  <section><h2>Checkpoints and topic reviews</h2><p class="soft">Take a checkpoint after every 5 videos and a review at the end of each topic.</p><div style="margin-top:14px">${COURSE.sections.map((s, i) => { const all = [...s.checks, s.review], d = all.filter(taken).length; return `<details class="group"${i === at ? ' open' : ''}><summary>${esc(s.name)} <span class="soft">${d} of ${all.length} taken</span></summary>${all.map(unitRow).join('')}</details>`; }).join('')}</div></section>
+  ${rows.length ? `<section><h2>Past exams</h2><ul>${rows.slice(0, 20).map(([t, r]) => { const m = ids(r.miss).length, wrong = r.n - r.c - (r.u || 0); return `<li class="xpast"><b>${Math.round(r.c / r.n * 100)}%</b><span>${esc(UNITS[r.k]?.name || 'Practice exam')}${r.re ? ', retake' : ''}<br><small class="soft">${r.c} right, ${r.u === undefined ? `${wrong} wrong or unanswered` : `${wrong} wrong${r.u ? `, ${r.u} unanswered` : ''}`} · ${new Date(+t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · ${spent(r.sec)}</small></span>${m ? `<button class="line" data-a="xretake" data-id="${t}">Retake ${m} missed</button>` : ''}</li>`; }).join('')}</ul></section>` : ''}
+  <section class="note"><h2>Where the questions come from</h2><p>They were written for this site, not copied from real exams. Cisco keeps its exam questions confidential, and using leaked ones can cost you the certification. The practice exam has ${BANK.length} questions, enough for three full exams before any repeat. Checkpoints use ${Object.keys(CARDQ).length} more, made from the flashcards. For a second opinion before you book, use a <a href="#resources">commercial practice exam</a>.</p></section>`;
 }
 function examRun() {
-  const i = ex.at, q = ex.q[i], b = BANK[q.id - 1], two = b.opts.filter(o => o.ok).length, last = i === ex.q.length - 1, full = two > 1 && q.a.length >= two;
-  app.innerHTML = `<div class="row xbar"><span>Question ${i + 1} of ${ex.q.length}</span><span class="push"></span>${ex.end ? `<span id="xleft" role="timer" aria-label="Time left">${left()}</span>` : '<span class="soft">No time limit</span>'}<button class="quiet" data-a="xend">End exam</button></div>
-  <progress max="${ex.q.length}" value="${i + 1}" aria-hidden="true"></progress>
-  <fieldset class="xq"><legend tabindex="-1" id="xt">${esc(b.text)}</legend>${b.exhibit ? `<div class="scroll"><pre>${esc(b.exhibit)}</pre></div>` : ''}${q.o.map(k => `<label class="opt"><input type="${two > 1 ? 'checkbox' : 'radio'}" name="xo" value="${k}"${q.a.includes(k) ? ' checked' : full ? ' disabled' : ''}><span>${esc(b.opts[k].t)}</span></label>`).join('')}</fieldset>
+  const i = ex.at, q = ex.q[i], b = quest(q.id), two = need(q), last = i === ex.q.length - 1, full = two > 1 && q.a.length >= two, s = tally(ex.q.filter(x => x.k));
+  app.innerHTML = `${ex.k ? `<p class="soft small">${esc(UNITS[ex.k]?.name || '')}${ex.re ? ', retake' : ''}</p>` : ''}<div class="row xbar"><span>Question ${i + 1} of ${ex.q.length}</span>${ex.live ? `<span id="xscore">Score: <b>${s.c}</b> right, ${s.w} wrong</span>` : ''}<span class="push"></span>${ex.end ? `<span id="xleft" role="timer" aria-label="Time left">${left()}</span>` : '<span class="soft">No time limit</span>'}<button class="quiet" data-a="xend">End exam</button></div>
+  ${ex.live ? `<progress max="${ex.q.length}" value="${s.c}" aria-label="Right answers so far" title="Fills only when you get a question right"></progress>` : '<hr class="xline">'}
+  <fieldset class="xq"><legend tabindex="-1" id="xt">${esc(b.text)}</legend>${b.exhibit ? `<div class="scroll"><pre>${esc(b.exhibit)}</pre></div>` : ''}${q.o.map(k => `<label class="opt"><input type="${two > 1 ? 'checkbox' : 'radio'}" name="xo" value="${k}"${q.a.includes(k) ? ' checked' : ''}${q.k || (full && !q.a.includes(k)) ? ' disabled' : ''}><span>${esc(b.opts[k].t)}</span></label>`).join('')}${q.k ? `<p class="${right(q) ? 'soft' : 'red'}">${right(q) ? 'You got this one right.' : 'You got this one wrong.'} The explanation comes at the end.</p>` : ''}</fieldset>
   <div class="row">${ex.oneWay ? '' : `<button class="line" data-a="xgo" data-id="${i - 1}"${i ? '' : ' disabled'}>Previous</button>`}${last ? '<button class="main" data-a="xend">Finish exam</button>' : `<button class="main" data-a="xgo" data-id="${i + 1}">Next</button>`}${ex.oneWay ? '' : `<button class="quiet" data-a="xflag" aria-pressed="${!!q.f}">${q.f ? 'Remove flag' : 'Flag for later'}</button>`}</div>
-  ${ex.oneWay ? '' : `<details class="xmap"${ex.map ? ' open' : ''}><summary>All questions</summary><p class="soft small">Filled means answered. A red outline means flagged.</p><div>${ex.q.map((x, n) => `<button data-a="xgo" data-id="${n}" class="${x.a.length ? 'on' : ''}${x.f ? ' flag' : ''}"${n === i ? ' aria-current="true"' : ''} aria-label="Question ${n + 1}${x.a.length ? ', answered' : ', not answered'}${x.f ? ', flagged' : ''}">${n + 1}</button>`).join('')}</div></details>`}`;
+  ${ex.oneWay ? '' : `<details class="xmap"${ex.map ? ' open' : ''}><summary>All questions</summary><p class="soft small">Filled means answered, right or wrong. A red outline means flagged.</p><div>${ex.q.map((x, n) => `<button data-a="xgo" data-id="${n}" class="${x.a.length ? 'on' : ''}${x.f ? ' flag' : ''}"${n === i ? ' aria-current="true"' : ''} aria-label="Question ${n + 1}${x.a.length ? ', answered' : ', not answered'}${x.f ? ', flagged' : ''}">${n + 1}</button>`).join('')}</div></details>`}`;
   tickExam();
 }
 function review(q, n) {
-  const b = BANK[q.id - 1], line = k => { const o = b.opts[k]; return `<li><b>${esc(o.t)}</b><br>${esc(o.why)}</li>`; }, good = b.opts.flatMap((o, k) => o.ok ? k : []), rest = b.opts.flatMap((o, k) => o.ok || q.a.includes(k) ? [] : k);
+  const b = quest(q.id), line = k => { const o = b.opts[k]; return `<li><b>${esc(o.t)}</b>${o.why ? `<br>${esc(o.why)}` : ''}</li>`; }, good = b.opts.flatMap((o, k) => o.ok ? k : []), rest = b.opts.flatMap((o, k) => o.ok || q.a.includes(k) || !o.why ? [] : k);
   const ok = right(q);
-  return `<article class="xrev"><p class="soft small">Question ${n + 1} · ${DOMAINS[b.dom][0]}</p><h3>${esc(b.text)}</h3>${b.exhibit ? `<div class="scroll"><pre>${esc(b.exhibit)}</pre></div>` : ''}
+  return `<article class="xrev"><p class="soft small">Question ${n + 1} · ${b.dom === undefined ? 'From the flashcards' : DOMAINS[b.dom][0]}</p><h3>${esc(b.text)}</h3>${b.exhibit ? `<div class="scroll"><pre>${esc(b.exhibit)}</pre></div>` : ''}
   ${ok ? '' : `<h4 class="red">Your answer${q.a.length > 1 ? 's' : ''}</h4>${q.a.length ? `<ul>${q.a.map(k => b.opts[k].ok ? `<li><b>${esc(b.opts[k].t)}</b><br>This one is correct, but the question needs both.</li>` : line(k)).join('')}</ul>` : '<p>You didn’t answer this one.</p>'}`}
   <h4>Correct answer${good.length > 1 ? 's' : ''}</h4><ul>${good.map(line).join('')}</ul>
   ${rest.length ? `<details><summary>Why the other choices are wrong</summary><ul>${rest.map(line).join('')}</ul></details>` : ''}
   <div class="row links">${out(yt(b.vid), `Watch ${esc(b.vid.day)}: ${esc(b.vid.title)}`)}<a href="#study-${b.vid.id}">Study its cards</a></div></article>`;
 }
 function examResult() {
-  const all = ex.q.map((q, n) => [q, n]), bad = all.filter(([q]) => !right(q)), good = all.filter(([q]) => right(q)), pct = Math.round(good.length / all.length * 100);
-  const dom = DOMAINS.map(([name], d) => { const t = ex.q.filter(q => BANK[q.id - 1].dom === d); return { name, n: t.length, c: t.filter(right).length }; }).filter(d => d.n);
-  app.innerHTML = `<p class="soft">${ex.late ? 'Time ran out' : 'Exam finished'} · ${spent(ex.sec)}${ex.min ? ` of ${ex.min} min` : ''}</p><h1 id="xt" tabindex="-1">You scored ${pct}%</h1><p class="lead">${good.length} of ${all.length} correct. ${bad.length ? 'Read why you missed each one, then retake just those.' : 'You got every question right.'}</p>
-  <div class="row xacts">${bad.length ? `<button class="main" data-a="xretake">Retake the ${bad.length} you missed</button>` : ''}<button class="${bad.length ? 'line' : 'main'}" data-a="xnew">New exam</button></div>
-  <section><h2>Score by topic</h2><div class="bars xdom">${dom.map(d => `<p><span>${d.name}</span><i><u style="width:${d.c / d.n * 100}%"></u></i><b>${d.c}/${d.n}</b></p>`).join('')}</div><p class="soft small">Cisco doesn’t publish a passing score, so this page can’t tell you whether you’d pass. Use the topics with the shortest bars to choose what to review.</p></section>
+  const all = ex.q.map((q, n) => [q, n]), bad = all.filter(([q]) => !right(q)), good = all.filter(([q]) => right(q)), t = tally(ex.q), u = UNITS[ex.k], up = nextUnit();
+  const groups = u && !u.last ? u.vids.map(v => [`${v.day}: ${v.title}`, ex.q.filter(q => quest(q.id).vid === v)]) : DOMAINS.map(([name], d) => [name, ex.q.filter(q => quest(q.id).dom === d)]);
+  const bars = groups.filter(([, qs]) => qs.length).map(([name, qs]) => ({ name, ...tally(qs) }));
+  app.innerHTML = `<p class="soft">${u ? esc(u.name) + (ex.re ? ', retake' : '') + ' · ' : ''}${ex.late ? 'Time ran out' : 'Exam finished'} · ${spent(ex.sec)}${ex.min ? ` of ${ex.min} min` : ''}</p><h1 id="xt" tabindex="-1">You scored ${t.pct}%</h1><p class="lead">${t.c} right out of ${t.n}. ${bad.length ? 'Read why you missed each of the others, then retake just those.' : 'You got every question right.'}</p>
+  <section class="figures xfig"><div><b>${t.c}</b><span>right</span></div><div><b>${t.w}</b><span>wrong</span></div><div><b>${t.u}</b><span>unanswered</span></div></section><p class="soft small" style="margin-top:10px">Each right answer adds one point. Wrong and unanswered questions add nothing.</p>
+  <div class="row xacts">${bad.length ? `<button class="main" data-a="xretake">Retake the ${bad.length} you missed</button>` : ''}${up ? `<button class="${bad.length ? 'line' : 'main'}" data-a="xunit" data-id="${up.id}">Next: ${esc(up.title.toLowerCase())}</button>` : u ? `<a class="btn ${bad.length ? 'line' : 'main'}" href="#home">Continue the course</a>` : ''}<button class="quiet" data-a="xnew">All exams</button></div>
+  ${bars.length ? `<section><h2>Score by ${u && !u.last ? 'video' : 'topic'}</h2><div class="bars xdom">${bars.map(d => `<p><span>${esc(d.name)}</span><i><u style="width:${d.c / d.n * 100}%"></u></i><b>${d.c}/${d.n}</b></p>`).join('')}</div><p class="soft small">${u ? 'The shortest bars show what to review.' : 'Cisco doesn’t publish a passing score, so this page can’t tell you whether you’d pass. Use the topics with the shortest bars to choose what to review.'}</p></section>` : ''}
   ${bad.length ? `<section><h2>Questions you missed</h2>${bad.map(([q, n]) => review(q, n)).join('')}</section>` : ''}
   ${good.length ? `<section><details class="group"><summary>Questions you got right <span class="soft">${good.length}</span></summary>${good.map(([q, n]) => review(q, n)).join('')}</details></section>` : ''}`;
 }
+const timeFields = n => `<label>Time limit in minutes<input id="xrm" type="number" min="1" max="600" value="${Math.max(1, Math.ceil(n * PACE))}" inputmode="numeric"></label><label class="check"><input type="checkbox" id="xrn">No time limit</label><label class="check"><input type="checkbox" id="xrl" checked>Show my score as I go</label>`;
+const timeSet = () => $('xrn').checked ? 0 : minutes($('xrm').value);
+const replaces = () => running() ? '<p class="red">You have another exam in progress. Starting this one ends it without a score.</p>' : '';
 Object.assign(act, {
-  xgo: n => { if (!running() || !ex.q[n] || (ex.oneWay && +n < ex.at)) return; const m = app.querySelector('.xmap'); ex.map = !!m?.open; ex.at = +n; keep(); examRun(); scrollTo(0, 0); $('xt').focus({ preventScroll: true }); },
+  xgo: n => {
+    if (!running() || !ex.q[n] || (ex.oneWay && +n < ex.at)) return; const q = ex.q[ex.at]; ex.map = !!app.querySelector('.xmap')?.open;
+    if (ex.live && q.a.length >= need(q)) q.k = 1; // leaving a fully answered question scores it
+    ex.at = +n; keep(); examRun(); scrollTo(0, 0); $('xt').focus({ preventScroll: true });
+  },
   xflag: () => { const q = ex.q[ex.at]; q.f = !q.f; ex.map = !!app.querySelector('.xmap')?.open; keep(); examRun(); app.querySelector('[data-a=xflag]').focus(); },
-  xend: () => { const n = ex.q.filter(q => !q.a.length).length; dialog(`<h2>Finish the exam?</h2><p>${n ? `${plural(n, 'question')} ${n === 1 ? 'has' : 'have'} no answer and will count as wrong.` : 'You’ve answered every question.'} You’ll see your score and explanations.</p>${buttons('Finish exam')}`, finishExam); },
+  xend: () => { const n = ex.q.filter(q => !q.a.length).length; dialog(`<h2>Finish the exam?</h2><p>${n ? `${plural(n, 'question')} ${n === 1 ? 'has' : 'have'} no answer and won’t add to your score.` : 'You’ve answered every question.'} You’ll see your score and explanations.</p>${buttons('Finish exam')}`, finishExam); },
   xnew: () => { ex = null; keep(); scrollTo(0, 0); examPage(); },
+  xunit: id => { const u = UNITS[id]; if (u) dialog(`<h2>${esc(u.name)}</h2><p class="soft">${plural(u.n, 'question')}: ${esc(covers(u))}.</p>${replaces()}${timeFields(u.n)}${buttons('Start exam')}`, () => startExam(pickUnit(u), timeSet(), { live: $('xrl').checked, k: u.id })); },
+  xskip: id => { put('exams', { skip: { [id]: 1 } }); render(); toast('Skipped. You can take it any time from Practice exams.'); },
   xretake: t => {
-    const list = t ? ids(DOCS.exams?.r?.[t]?.miss) : ex.q.filter(q => !right(q)).map(q => q.id); if (!list.length) return;
-    dialog(`<h2>Retake ${plural(list.length, 'missed question')}</h2><p class="soft">Questions and answers will be in a new order.</p><label>Time limit in minutes<input id="xrm" type="number" min="1" max="600" value="${Math.max(1, Math.ceil(list.length * PACE))}" inputmode="numeric"></label><label class="check"><input type="checkbox" id="xrn">No time limit</label>${buttons('Start retake')}`, () => startExam(list, $('xrn').checked ? 0 : minutes($('xrm').value), false, true));
+    const r = t && DOCS.exams?.r?.[t], list = t ? ids(r?.miss) : ex.q.filter(q => !right(q)).map(q => q.id), k = t ? r?.k : ex.k; if (!list.length) return;
+    dialog(`<h2>Retake ${plural(list.length, 'missed question')}</h2><p class="soft">Questions and answers will be in a new order.</p>${replaces()}${timeFields(list.length)}${buttons('Start retake')}`, () => startExam(list, timeSet(), { re: true, live: $('xrl').checked, k }));
   }
 });
-app.addEventListener('submit', e => { if (e.target.id === 'xform') startExam(pickExam(+e.target.elements.xn.value), $('xnone').checked ? 0 : minutes($('xm').value), $('xone').checked); });
+app.addEventListener('submit', e => { if (e.target.id === 'xform') startExam(pickExam(+e.target.elements.xn.value), $('xnone').checked ? 0 : minutes($('xm').value), { oneWay: $('xone').checked, live: $('xlive').checked }); });
+for (const el of [app, dlg]) el.addEventListener('change', e => { if (e.target.id === 'xrn') $('xrm').disabled = e.target.checked; });
 app.addEventListener('change', e => {
   const t = e.target;
   if (t.name === 'xn') $('xm').value = Math.round(t.value * PACE);
   else if (t.id === 'xnone') $('xm').disabled = t.checked;
   else if (t.name === 'xo' && running()) {
-    const q = ex.q[ex.at], boxes = [...app.querySelectorAll('[name=xo]')], need = BANK[q.id - 1].opts.filter(o => o.ok).length;
-    q.a = boxes.filter(b => b.checked).map(b => +b.value); if (need > 1) boxes.forEach(b => b.disabled = !b.checked && q.a.length >= need);
+    const q = ex.q[ex.at], boxes = [...app.querySelectorAll('[name=xo]')], max = need(q); if (q.k) return;
+    q.a = boxes.filter(b => b.checked).map(b => +b.value); if (max > 1) boxes.forEach(b => b.disabled = !b.checked && q.a.length >= max);
     keep(); app.querySelector('.xmap [aria-current]')?.classList.toggle('on', !!q.a.length);
   }
 });

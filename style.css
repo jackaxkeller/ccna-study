@@ -114,3 +114,9 @@ body[data-view=game] #app{max-width:760px}
 .gend h2{font-size:34px;outline:0}.gend h3{margin-top:22px}.gend ul{margin:6px 0 0}.gend li{display:block;padding:9px 0}.gend .row{margin-top:24px}
 @media(prefers-reduced-motion:no-preference){.grule.new{animation:gnew .5s}@keyframes gnew{from{background:var(--red)}}}
 @media(max-width:600px){.gpairs{grid-template-columns:repeat(3,minmax(0,1fr))}.gpairs button{height:80px;font-size:16px}.gbits{gap:4px}.gmap{height:290px}.gmap button{width:46px;height:46px}.gword span{width:23px;font-size:23px}.gword{gap:4px}}
+
+/* ---------- checkpoints and topic reviews ---------- */
+.xunit{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:16px;margin:12px 0;border:1px solid var(--line);border-radius:10px}.xunit>div{flex:1 1 260px}.xunit>span{color:var(--soft);font-size:15px}.xunit.topic{border-color:var(--red)}
+#xscore{margin-left:16px;color:var(--soft)}#xscore b{color:var(--ink);font-size:20px}.xline{border:0;border-top:1px solid var(--line);margin:8px 0 28px;width:100%}.xq legend,.xrev h3{white-space:pre-line}.opt:has(:disabled:checked){opacity:1}
+#app>section.xfig{margin-top:24px}
+@media(max-width:480px){#xscore{order:9;flex-basis:100%;margin:0}}
